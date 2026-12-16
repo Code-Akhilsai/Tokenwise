@@ -1,0 +1,47 @@
+{
+  "name": "expresslaunch",
+  "version": "1.0.6",
+  "main": "index.js",
+  "type": "module",
+  "bin": {
+    "expresslaunch": "src/index.js"
+  },
+  "scripts": {
+    "dev": "tsx watch src/server.ts",
+    "start": "tsx src/server.ts"
+  },
+  "keywords": [
+    "nodejs",
+    "express",
+    "expressjs",
+    "backend",
+    "api",
+    "rest-api",
+    "boilerplate",
+    "backend-starter",
+    "express-boilerplate",
+    "cli",
+    "generator",
+    "mongoose"
+  ],
+  "author": "Akhil",
+  "license": "ISC",
+  "description": "",
+  "dependencies": {
+    "@supabase/supabase-js": "^2.120.1",
+    "cookie-parser": "^1.4.7",
+    "cors": "^2.8.6",
+    "dotenv": "^17.4.2",
+    "express": "^5.2.1",
+    "jsonwebtoken": "^9.0.3",
+    "mongoose": "^9.9.4"
+  },
+  "devDependencies": {
+    "@types/cookie-parser": "^1.4.10",
+    "@types/cors": "^2.8.19",
+    "@types/express": "^5.0.6",
+    "nodemon": "^3.1.14",
+    "tsx": "^4.23.16",
+    "typescript": "^7.0.2"
+  }
+}
