@@ -1,89 +1,142 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import type { FormEvent } from "react";
-import type { WorkloadItem } from "../types/dashboard";
+import {
+  QUALITY_REQUIREMENT_OPTIONS,
+  TASK_TYPE_OPTIONS,
+} from "../data/mockDashboardData";
+import type {
+  BackendModelPricing,
+  BackendWorkload,
+  QualityRequirement,
+  TaskType,
+} from "../types/dashboard";
 import { CloseIcon, PlusIcon } from "./Icons";
 
 interface AddWorkloadModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onAddWorkload: (workload: Omit<WorkloadItem, "id">) => void;
+  models: BackendModelPricing[];
+  modelsLoading: boolean;
+  modelsError: string | null;
+  isSubmitting: boolean;
+  submitError: string | null;
+  onAddWorkload: (workload: BackendWorkload, label?: string) => Promise<boolean>;
 }
-
-const MODEL_OPTIONS = [
-  {
-    name: "gpt-4o",
-    recommended: "gpt-4o-mini",
-    costPer1kTokens: 0.0042,
-    savingsRatio: 0.62,
-  },
-  {
-    name: "claude-3.7-sonnet",
-    recommended: "claude-3.5-haiku (tiered)",
-    costPer1kTokens: 0.0056,
-    savingsRatio: 0.45,
-  },
-  {
-    name: "gemini-2.5-pro",
-    recommended: "gemini-2.5-flash",
-    costPer1kTokens: 0.0031,
-    savingsRatio: 0.58,
-  },
-  {
-    name: "gpt-4o-mini",
-    recommended: "gpt-4o-mini",
-    costPer1kTokens: 0.0003,
-    savingsRatio: 0.12,
-  },
-];
 
 export function AddWorkloadModal({
   isOpen,
   onClose,
+  models,
+  modelsLoading,
+  modelsError,
+  isSubmitting,
+  submitError,
   onAddWorkload,
 }: AddWorkloadModalProps) {
-  const [name, setName] = useState("");
-  const [description, setDescription] = useState("");
-  const [selectedModel, setSelectedModel] = useState("gpt-4o");
-  const [monthlyRequests, setMonthlyRequests] = useState(500000);
-  const [avgTokens, setAvgTokens] = useState(1800);
+  const providers = useMemo(
+    () => Array.from(new Set(models.map((m) => m.provider))),
+    [models],
+  );
+
+  const [label, setLabel] = useState("");
+  const [selectedProvider, setSelectedProvider] = useState("");
+  const [selectedModel, setSelectedModel] = useState("");
+  const [taskType, setTaskType] = useState<TaskType>("chat");
+  const [qualityReq, setQualityReq] = useState<QualityRequirement>(
+    "good enough is fine",
+  );
+  const [monthlyRequests, setMonthlyRequests] = useState("500000");
+  const [avgInputTokens, setAvgInputTokens] = useState("1500");
+  const [avgOutputTokens, setAvgOutputTokens] = useState("300");
+  const [repeatedPrefixShare, setRepeatedPrefixShare] = useState("30");
+  const [batchEligibleShare, setBatchEligibleShare] = useState("20");
+  const [validationError, setValidationError] = useState<string | null>(null);
+
+  const effectiveProvider =
+    selectedProvider && providers.includes(selectedProvider)
+      ? selectedProvider
+      : (providers[0] ?? "");
+
+  const providerModels = useMemo(
+    () => models.filter((m) => m.provider === effectiveProvider),
+    [models, effectiveProvider],
+  );
+
+  const effectiveModel =
+    selectedModel && providerModels.some((m) => m.model === selectedModel)
+      ? selectedModel
+      : (providerModels[0]?.model ?? "");
 
   if (!isOpen) return null;
 
-  const modelMeta =
-    MODEL_OPTIONS.find((m) => m.name === selectedModel) ?? MODEL_OPTIONS[0];
+  const handleProviderChange = (nextProvider: string) => {
+    setSelectedProvider(nextProvider);
+    const firstModel =
+      models.find((m) => m.provider === nextProvider)?.model ?? "";
+    setSelectedModel(firstModel);
+  };
 
-  const estimatedSpend = Math.max(
-    12,
-    Math.round((monthlyRequests * avgTokens * modelMeta.costPer1kTokens) / 1000)
-  );
-  const estimatedSavings = Math.round(estimatedSpend * modelMeta.savingsRatio);
-
-  const handleSubmit = (e: FormEvent) => {
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!name.trim()) return;
+    setValidationError(null);
 
-    const newItem: Omit<WorkloadItem, "id"> = {
-      name: name.trim(),
-      description:
-        description.trim() || "Production LLM API endpoint optimization target",
-      currentModel: modelMeta.name,
-      recommendedModel: modelMeta.recommended,
-      monthlyRequests,
-      avgTokensPerRequest: avgTokens,
-      monthlySpend: estimatedSpend,
-      estimatedSavings,
-      status:
-        modelMeta.savingsRatio > 0.5
-          ? "high-impact"
-          : modelMeta.savingsRatio > 0.2
-            ? "needs-review"
-            : "optimized",
+    if (!effectiveProvider || !effectiveModel) {
+      setValidationError(
+        "Select a supported provider and model before submitting.",
+      );
+      return;
+    }
+
+    const reqNum = Number(monthlyRequests);
+    const inNum = Number(avgInputTokens);
+    const outNum = Number(avgOutputTokens);
+    const prefixNum = Number(repeatedPrefixShare);
+    const batchNum = Number(batchEligibleShare);
+
+    if (
+      !Number.isFinite(reqNum) ||
+      reqNum < 0 ||
+      !Number.isFinite(inNum) ||
+      inNum < 0 ||
+      !Number.isFinite(outNum) ||
+      outNum < 0
+    ) {
+      setValidationError(
+        "Requests and token counts must be valid non-negative numbers.",
+      );
+      return;
+    }
+
+    if (
+      !Number.isFinite(prefixNum) ||
+      prefixNum < 0 ||
+      prefixNum > 100 ||
+      !Number.isFinite(batchNum) ||
+      batchNum < 0 ||
+      batchNum > 100
+    ) {
+      setValidationError("Percentages must be between 0 and 100.");
+      return;
+    }
+
+    const payload: BackendWorkload = {
+      provider: effectiveProvider,
+      model: effectiveModel,
+      requests_per_month: reqNum,
+      avg_input_tokens: inNum,
+      avg_output_tokens: outNum,
+      repeated_prefix_share: prefixNum,
+      batch_eligible_share: batchNum,
+      quality_requirement: qualityReq,
+      task_type: taskType,
     };
 
-    onAddWorkload(newItem);
-    setName("");
-    setDescription("");
-    onClose();
+    const ok = await onAddWorkload(payload, label.trim() || undefined);
+    if (ok) {
+      setLabel("");
+      setValidationError(null);
+      onClose();
+    }
   };
 
   return (
@@ -99,7 +152,7 @@ export function AddWorkloadModal({
         aria-hidden="true"
       />
 
-      <div className="relative w-full max-w-lg rounded-2xl border border-slate-200 bg-white shadow-2xl overflow-hidden">
+      <div className="relative max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-2xl border border-slate-200 bg-white shadow-2xl">
         <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
           <div>
             <h2
@@ -109,7 +162,8 @@ export function AddWorkloadModal({
               Add LLM Workload
             </h2>
             <p className="mt-0.5 text-xs text-slate-500">
-              Benchmark an endpoint to estimate monthly spend and routing savings.
+              Submit workload parameters to calculate backend cost & model
+              recommendations.
             </p>
           </div>
           <button
@@ -122,43 +176,59 @@ export function AddWorkloadModal({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-6 space-y-4">
+        <form onSubmit={handleSubmit} className="space-y-4 p-6">
+          {(modelsError || validationError || submitError) && (
+            <div className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-700">
+              {validationError || submitError || modelsError}
+            </div>
+          )}
+
           <div>
             <label
               htmlFor="workload-name"
               className="block text-xs font-semibold text-slate-700"
             >
-              Workload Name
+              Workload Name (optional)
             </label>
             <input
               id="workload-name"
               type="text"
-              required
-              value={name}
-              onChange={(e) => setName(e.target.value)}
+              value={label}
+              onChange={(e) => setLabel(e.target.value)}
               placeholder="e.g., Docs Search Assistant"
               className="mt-1.5 w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/15"
             />
           </div>
 
-          <div>
-            <label
-              htmlFor="workload-desc"
-              className="block text-xs font-semibold text-slate-700"
-            >
-              Use Case Summary
-            </label>
-            <input
-              id="workload-desc"
-              type="text"
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              placeholder="e.g., RAG synthesis over developer documentation"
-              className="mt-1.5 w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/15"
-            />
-          </div>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label
+                htmlFor="workload-provider"
+                className="block text-xs font-semibold text-slate-700"
+              >
+                Provider
+              </label>
+              <select
+                id="workload-provider"
+                disabled={modelsLoading || providers.length === 0}
+                value={effectiveProvider}
+                onChange={(e) => handleProviderChange(e.target.value)}
+                className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/15 disabled:bg-slate-50"
+              >
+                {providers.length === 0 ? (
+                  <option value="">
+                    {modelsLoading ? "Loading providers..." : "Unavailable"}
+                  </option>
+                ) : (
+                  providers.map((provider) => (
+                    <option key={provider} value={provider}>
+                      {provider}
+                    </option>
+                  ))
+                )}
+              </select>
+            </div>
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <div>
               <label
                 htmlFor="workload-model"
@@ -168,18 +238,67 @@ export function AddWorkloadModal({
               </label>
               <select
                 id="workload-model"
-                value={selectedModel}
+                disabled={modelsLoading || providerModels.length === 0}
+                value={effectiveModel}
                 onChange={(e) => setSelectedModel(e.target.value)}
+                className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 font-mono text-xs text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/15 disabled:bg-slate-50"
+              >
+                {providerModels.map((m) => (
+                  <option key={`${m.provider}-${m.model}`} value={m.model}>
+                    {m.model} ({m.tier})
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label
+                htmlFor="workload-task"
+                className="block text-xs font-semibold text-slate-700"
+              >
+                Task Type
+              </label>
+              <select
+                id="workload-task"
+                value={taskType}
+                onChange={(e) => setTaskType(e.target.value as TaskType)}
                 className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/15"
               >
-                {MODEL_OPTIONS.map((m) => (
-                  <option key={m.name} value={m.name}>
-                    {m.name}
+                {TASK_TYPE_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
                   </option>
                 ))}
               </select>
             </div>
 
+            <div>
+              <label
+                htmlFor="workload-quality"
+                className="block text-xs font-semibold text-slate-700"
+              >
+                Quality Requirement
+              </label>
+              <select
+                id="workload-quality"
+                value={qualityReq}
+                onChange={(e) =>
+                  setQualityReq(e.target.value as QualityRequirement)
+                }
+                className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/15"
+              >
+                {QUALITY_REQUIREMENT_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <div>
               <label
                 htmlFor="workload-requests"
@@ -190,55 +309,95 @@ export function AddWorkloadModal({
               <input
                 id="workload-requests"
                 type="number"
-                min={1000}
-                step={10000}
+                min={0}
+                required
                 value={monthlyRequests}
-                onChange={(e) =>
-                  setMonthlyRequests(Math.max(1000, Number(e.target.value) || 0))
-                }
+                onChange={(e) => setMonthlyRequests(e.target.value)}
                 className="mt-1.5 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-900 tabular-nums focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/15"
               />
             </div>
 
             <div>
               <label
-                htmlFor="workload-tokens"
+                htmlFor="workload-input-tokens"
                 className="block text-xs font-semibold text-slate-700"
               >
-                Avg Tokens / Req
+                Avg Input Tokens
               </label>
               <input
-                id="workload-tokens"
+                id="workload-input-tokens"
                 type="number"
-                min={100}
-                step={100}
-                value={avgTokens}
-                onChange={(e) =>
-                  setAvgTokens(Math.max(100, Number(e.target.value) || 0))
-                }
+                min={0}
+                required
+                value={avgInputTokens}
+                onChange={(e) => setAvgInputTokens(e.target.value)}
+                className="mt-1.5 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-900 tabular-nums focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/15"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="workload-output-tokens"
+                className="block text-xs font-semibold text-slate-700"
+              >
+                Avg Output Tokens
+              </label>
+              <input
+                id="workload-output-tokens"
+                type="number"
+                min={0}
+                required
+                value={avgOutputTokens}
+                onChange={(e) => setAvgOutputTokens(e.target.value)}
                 className="mt-1.5 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-900 tabular-nums focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/15"
               />
             </div>
           </div>
 
-          {/* Live Estimate Preview */}
-          <div className="rounded-xl border border-indigo-100 bg-indigo-50/50 p-4">
-            <div className="flex items-center justify-between text-xs">
-              <span className="font-medium text-slate-600">
-                Estimated Monthly Spend
-              </span>
-              <span className="text-sm font-bold text-slate-900 tabular-nums">
-                ${estimatedSpend.toLocaleString()} / mo
-              </span>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label
+                htmlFor="workload-prefix-share"
+                className="block text-xs font-semibold text-slate-700"
+              >
+                Repeated Prefix Share (%)
+              </label>
+              <input
+                id="workload-prefix-share"
+                type="number"
+                min={0}
+                max={100}
+                required
+                value={repeatedPrefixShare}
+                onChange={(e) => setRepeatedPrefixShare(e.target.value)}
+                className="mt-1.5 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-900 tabular-nums focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/15"
+              />
             </div>
-            <div className="mt-1.5 flex items-center justify-between text-xs">
-              <span className="font-medium text-slate-600">
-                Projected TokenWise Savings ({modelMeta.recommended})
-              </span>
-              <span className="font-bold text-emerald-600 tabular-nums">
-                -${estimatedSavings.toLocaleString()} / mo
-              </span>
+
+            <div>
+              <label
+                htmlFor="workload-batch-share"
+                className="block text-xs font-semibold text-slate-700"
+              >
+                Batch Eligible Share (%)
+              </label>
+              <input
+                id="workload-batch-share"
+                type="number"
+                min={0}
+                max={100}
+                required
+                value={batchEligibleShare}
+                onChange={(e) => setBatchEligibleShare(e.target.value)}
+                className="mt-1.5 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-900 tabular-nums focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/15"
+              />
             </div>
+          </div>
+
+          <div className="rounded-xl border border-indigo-100 bg-indigo-50/50 px-4 py-3 text-xs text-slate-600">
+            Exact monthly spend, prompt caching, batch savings, committed
+            capacity discounts, and model alternatives are computed server-side
+            via the TokenWise cost engine.
           </div>
 
           <div className="flex items-center justify-end gap-2.5 pt-2">
@@ -251,10 +410,11 @@ export function AddWorkloadModal({
             </button>
             <button
               type="submit"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-xs hover:bg-indigo-700"
+              disabled={isSubmitting || modelsLoading || !effectiveModel}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-xs hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
             >
               <PlusIcon className="h-4 w-4" />
-              Create Workload
+              {isSubmitting ? "Analyzing..." : "Analyze & Add Workload"}
             </button>
           </div>
         </form>

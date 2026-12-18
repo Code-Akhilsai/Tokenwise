@@ -1,163 +1,249 @@
-import { useState } from "react";
-import {
-  MODEL_BREAKDOWN,
-  SPEND_SERIES_BY_RANGE,
-} from "../data/mockDashboardData";
-import type { TimeRange } from "../types/dashboard";
+import type { AnalysisTotals, WorkloadItem } from "../types/dashboard";
 
-const RANGE_LABELS: { id: TimeRange; label: string }[] = [
-  { id: "7d", label: "7D" },
-  { id: "30d", label: "30D" },
-  { id: "90d", label: "90D" },
+interface AnalyticsPreviewProps {
+  workloads: WorkloadItem[];
+  totals: AnalysisTotals | null;
+  isSamplePreview: boolean;
+}
+
+function formatUsd(amount: number): string {
+  return `$${amount.toLocaleString(undefined, {
+    minimumFractionDigits: amount > 0 && amount < 10 ? 2 : 0,
+    maximumFractionDigits: 2,
+  })}`;
+}
+
+const MODEL_COLORS = [
+  "bg-indigo-600",
+  "bg-sky-500",
+  "bg-violet-500",
+  "bg-emerald-500",
+  "bg-amber-500",
 ];
 
-export function AnalyticsPreview() {
-  const [range, setRange] = useState<TimeRange>("90d");
-  const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
-
-  const series = SPEND_SERIES_BY_RANGE[range];
-  const maxVal = Math.max(...series.map((d) => d.currentSpend)) * 1.15;
-
-  // SVG chart geometry
-  const width = 580;
-  const height = 220;
-  const padLeft = 46;
-  const padRight = 18;
-  const padTop = 18;
-  const padBottom = 32;
-  const plotW = width - padLeft - padRight;
-  const plotH = height - padTop - padBottom;
-
-  const getX = (index: number) => {
-    if (series.length <= 1) return padLeft;
-    return padLeft + (index / (series.length - 1)) * plotW;
-  };
-
-  const getY = (value: number) => {
-    return padTop + plotH - (value / maxVal) * plotH;
-  };
-
-  const currentLinePoints = series
-    .map((pt, i) => `${getX(i)},${getY(pt.currentSpend)}`)
-    .join(" ");
-
-  const optimizedLinePoints = series
-    .map((pt, i) => `${getX(i)},${getY(pt.optimizedSpend)}`)
-    .join(" ");
-
-  const currentAreaPath = `M ${getX(0)},${padTop + plotH} L ${series
-    .map((pt, i) => `${getX(i)},${getY(pt.currentSpend)}`)
-    .join(" L ")} L ${getX(series.length - 1)},${padTop + plotH} Z`;
-
-  const optimizedAreaPath = `M ${getX(0)},${padTop + plotH} L ${series
-    .map((pt, i) => `${getX(i)},${getY(pt.optimizedSpend)}`)
-    .join(" L ")} L ${getX(series.length - 1)},${padTop + plotH} Z`;
-
-  const yTicks = [0, 0.25, 0.5, 0.75, 1].map((ratio) =>
-    Math.round(maxVal * ratio)
-  );
-
-  const totalCurrent = series.reduce((acc, p) => acc + p.currentSpend, 0);
-  const totalOptimized = series.reduce((acc, p) => acc + p.optimizedSpend, 0);
-  const totalSaved = totalCurrent - totalOptimized;
-
-  const activePoint = hoveredIdx !== null ? series[hoveredIdx] : null;
-
-  return (
-    <section className="grid grid-cols-1 gap-6 xl:grid-cols-12">
-      {/* Left: Spend vs Optimized Forecast Chart */}
-      <div className="xl:col-span-7 rounded-2xl border border-slate-200/80 bg-white p-6 shadow-xs flex flex-col justify-between">
-        <div>
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <h2 className="text-base font-semibold text-slate-900">
-                Spend & Optimization Forecast
-              </h2>
-              <p className="mt-0.5 text-xs text-slate-500">
-                Projected baseline API spend vs. TokenWise routed spend
-              </p>
-            </div>
-
-            <div className="inline-flex rounded-xl bg-slate-100 p-1 self-start">
-              {RANGE_LABELS.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => {
-                    setRange(item.id);
-                    setHoveredIdx(null);
-                  }}
-                  className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition-all ${
-                    range === item.id
-                      ? "bg-white text-slate-900 shadow-2xs"
-                      : "text-slate-500 hover:text-slate-800"
-                  }`}
-                >
-                  {item.label}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Legend & hover summary */}
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-50/80 px-3.5 py-2.5 text-xs">
-            <div className="flex flex-wrap items-center gap-4">
-              <span className="inline-flex items-center gap-1.5 font-medium text-slate-700">
-                <span className="h-2.5 w-2.5 rounded-full bg-indigo-500" />
-                Current Spend
-              </span>
-              <span className="inline-flex items-center gap-1.5 font-medium text-slate-700">
-                <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" />
-                Optimized Spend
-              </span>
-            </div>
-
-            <div className="font-mono text-xs text-slate-600 tabular-nums">
-              {activePoint ? (
-                <span>
-                  <strong className="text-slate-900">{activePoint.label}:</strong>{" "}
-                  ${activePoint.currentSpend.toLocaleString()} →{" "}
-                  <span className="font-semibold text-emerald-600">
-                    ${activePoint.optimizedSpend.toLocaleString()}
-                  </span>{" "}
-                  ({activePoint.requestsK}K req)
-                </span>
-              ) : (
-                <span>
-                  Period savings:{" "}
-                  <strong className="text-emerald-600">
-                    ${totalSaved.toLocaleString()}
-                  </strong>
-                </span>
-              )}
-            </div>
+export function AnalyticsPreview({
+  workloads,
+  totals,
+  isSamplePreview,
+}: AnalyticsPreviewProps) {
+  if (workloads.length === 0 || !totals) {
+    return (
+      <section className="grid grid-cols-1 gap-6 xl:grid-cols-12">
+        <div className="xl:col-span-7 rounded-2xl border border-slate-200/80 bg-white p-6 shadow-xs">
+          <h2 className="text-base font-semibold text-slate-900">
+            Optimization Savings Breakdown
+          </h2>
+          <p className="mt-1 text-xs text-slate-500">
+            Add or extract workloads above to view backend-computed caching,
+            batching, and committed-capacity savings.
+          </p>
+          <div className="mt-6 flex h-40 items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50/70 text-xs text-slate-400">
+            No analyzed cost data yet
           </div>
         </div>
 
-        {/* Interactive SVG Chart */}
-        <div className="mt-4 w-full overflow-hidden">
+        <div className="xl:col-span-5 rounded-2xl border border-slate-200/80 bg-white p-6 shadow-xs">
+          <h2 className="text-base font-semibold text-slate-900">
+            Cost by Model
+          </h2>
+          <p className="mt-1 text-xs text-slate-500">
+            Model spend share and alternative model savings appear here once
+            workloads are analyzed.
+          </p>
+          <div className="mt-6 flex h-40 items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50/70 text-xs text-slate-400">
+            Waiting for workload analysis
+          </div>
+        </div>
+      </section>
+    );
+  }
+
+  const currentCost = totals.currentCost;
+  const optimizedCost = totals.optimizedCost;
+  const savingsPct =
+    currentCost > 0
+      ? Math.round((totals.totalSavings / currentCost) * 100)
+      : 0;
+
+  // Aggregate spend by provider + model
+  const modelMap = new Map<
+    string,
+    {
+      key: string;
+      provider: string;
+      model: string;
+      currentCost: number;
+      savings: number;
+      requests: number;
+      topAlternative: string | null;
+    }
+  >();
+
+  for (const item of workloads) {
+    const key = `${item.provider}::${item.model}`;
+    const existing = modelMap.get(key);
+    const itemCost = item.optimization?.currentCost ?? 0;
+    const itemSavings = item.optimization?.totalSavings ?? 0;
+    const topAlt = item.recommendations?.[0]
+      ? `${item.recommendations[0].provider} ${item.recommendations[0].model}`
+      : null;
+
+    if (existing) {
+      existing.currentCost += itemCost;
+      existing.savings += itemSavings;
+      existing.requests += item.requests_per_month;
+    } else {
+      modelMap.set(key, {
+        key,
+        provider: item.provider,
+        model: item.model,
+        currentCost: itemCost,
+        savings: itemSavings,
+        requests: item.requests_per_month,
+        topAlternative: topAlt,
+      });
+    }
+  }
+
+  const modelRows = Array.from(modelMap.values()).sort(
+    (a, b) => b.currentCost - a.currentCost,
+  );
+
+  const levers = [
+    {
+      label: "Prompt Caching Savings",
+      amount: totals.cachingSavings,
+      barColor: "bg-indigo-500",
+      hint: "Reduced input rate on repeated prompt prefixes",
+    },
+    {
+      label: "Batch Processing Savings",
+      amount: totals.batchSavings,
+      barColor: "bg-sky-500",
+      hint: "Async batch discount on eligible traffic",
+    },
+    {
+      label: "Committed Capacity Discount",
+      amount: totals.committedSavings,
+      barColor: "bg-emerald-500",
+      hint: "20% reserved throughput savings on remaining spend",
+    },
+  ];
+
+  const months = ["M1", "M2", "M3", "M4", "M5", "M6"];
+  const width = 560;
+  const height = 160;
+  const padLeft = 48;
+  const padRight = 16;
+  const padTop = 16;
+  const padBottom = 26;
+  const plotW = width - padLeft - padRight;
+  const plotH = height - padTop - padBottom;
+  const maxY = Math.max(currentCost * 1.15, 10);
+
+  const getX = (i: number) => padLeft + (i / (months.length - 1)) * plotW;
+  const getY = (val: number) => padTop + plotH - (val / maxY) * plotH;
+
+  const currentLine = months
+    .map((_, i) => `${getX(i)},${getY(currentCost * (i + 1))}`)
+    .join(" ");
+  const optimizedLine = months
+    .map((_, i) => `${getX(i)},${getY(optimizedCost * (i + 1))}`)
+    .join(" ");
+  const maxCumY = Math.max(currentCost * months.length * 1.1, 10);
+  const getCumY = (val: number) => padTop + plotH - (val / maxCumY) * plotH;
+
+  return (
+    <section className="grid grid-cols-1 gap-6 xl:grid-cols-12">
+      {/* Left: Optimization Savings Breakdown & 6-Month Projection */}
+      <div className="xl:col-span-7 rounded-2xl border border-slate-200/80 bg-white p-6 shadow-xs flex flex-col justify-between">
+        <div>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div className="flex items-center gap-2">
+                <h2 className="text-base font-semibold text-slate-900">
+                  Optimization Breakdown & 6-Month Trajectory
+                </h2>
+                {isSamplePreview && (
+                  <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-700 ring-1 ring-amber-200">
+                    Sample
+                  </span>
+                )}
+              </div>
+              <p className="mt-0.5 text-xs text-slate-500">
+                Cumulative spend projection: {formatUsd(currentCost)}/mo
+                baseline vs. {formatUsd(optimizedCost)}/mo optimized
+              </p>
+            </div>
+
+            <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-200/80 tabular-nums">
+              {savingsPct}% monthly reduction · {formatUsd(totals.annualSavings)}
+              /yr
+            </span>
+          </div>
+
+          {/* 3-lever breakdown bars */}
+          <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
+            {levers.map((lever) => {
+              const pctOfSavings =
+                totals.totalSavings > 0
+                  ? Math.round((lever.amount / totals.totalSavings) * 100)
+                  : 0;
+              return (
+                <div
+                  key={lever.label}
+                  className="rounded-xl border border-slate-100 bg-slate-50/70 p-3"
+                >
+                  <div className="text-[11px] font-medium text-slate-500">
+                    {lever.label}
+                  </div>
+                  <div className="mt-1 flex items-baseline justify-between">
+                    <span className="text-base font-bold text-slate-900 tabular-nums">
+                      {formatUsd(lever.amount)}
+                    </span>
+                    <span className="text-[11px] font-semibold text-slate-500 tabular-nums">
+                      {pctOfSavings}%
+                    </span>
+                  </div>
+                  <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-200/70">
+                    <div
+                      className={`h-full rounded-full ${lever.barColor}`}
+                      style={{ width: `${Math.max(pctOfSavings, 4)}%` }}
+                    />
+                  </div>
+                  <p className="mt-1.5 text-[10px] leading-snug text-slate-400">
+                    {lever.hint}
+                  </p>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Cumulative 6-Month SVG Projection */}
+        <div className="mt-5">
+          <div className="mb-2 flex items-center gap-4 text-xs text-slate-600">
+            <span className="inline-flex items-center gap-1.5 font-medium">
+              <span className="h-2.5 w-2.5 rounded-full bg-indigo-500" />
+              Cumulative Baseline
+            </span>
+            <span className="inline-flex items-center gap-1.5 font-medium">
+              <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" />
+              Cumulative Optimized
+            </span>
+          </div>
+
           <svg
             viewBox={`0 0 ${width} ${height}`}
             className="w-full h-auto select-none"
             role="img"
-            aria-label="Spend and optimization forecast chart"
+            aria-label="6-month cumulative spend projection"
           >
-            <defs>
-              <linearGradient id="tw-spend-area" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#6366F1" stopOpacity="0.18" />
-                <stop offset="100%" stopColor="#6366F1" stopOpacity="0.0" />
-              </linearGradient>
-              <linearGradient id="tw-opt-area" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#10B981" stopOpacity="0.22" />
-                <stop offset="100%" stopColor="#10B981" stopOpacity="0.0" />
-              </linearGradient>
-            </defs>
-
-            {/* Horizontal grid lines */}
-            {yTicks.map((tick) => {
-              const y = getY(tick);
+            {[0, 0.5, 1].map((ratio) => {
+              const tickVal = Math.round(maxCumY * ratio);
+              const y = getCumY(tickVal);
               return (
-                <g key={tick}>
+                <g key={ratio}>
                   <line
                     x1={padLeft}
                     y1={y}
@@ -172,24 +258,23 @@ export function AnalyticsPreview() {
                     textAnchor="end"
                     className="fill-slate-400 text-[10px] font-mono"
                   >
-                    ${tick >= 1000 ? `${(tick / 1000).toFixed(1)}k` : tick}
+                    {tickVal >= 1000
+                      ? `$${(tickVal / 1000).toFixed(1)}k`
+                      : `$${tickVal}`}
                   </text>
                 </g>
               );
             })}
 
-            {/* Areas */}
-            <path d={currentAreaPath} fill="url(#tw-spend-area)" />
-            <path d={optimizedAreaPath} fill="url(#tw-opt-area)" />
-
-            {/* Lines */}
             <polyline
               fill="none"
               stroke="#6366F1"
               strokeWidth="2.5"
               strokeLinecap="round"
               strokeLinejoin="round"
-              points={currentLinePoints}
+              points={months
+                .map((_, i) => `${getX(i)},${getCumY(currentCost * (i + 1))}`)
+                .join(" ")}
             />
             <polyline
               fill="none"
@@ -198,78 +283,47 @@ export function AnalyticsPreview() {
               strokeLinecap="round"
               strokeLinejoin="round"
               strokeDasharray="6 4"
-              points={optimizedLinePoints}
+              points={months
+                .map((_, i) => `${getX(i)},${getCumY(optimizedCost * (i + 1))}`)
+                .join(" ")}
             />
 
-            {/* Hover vertical guide */}
-            {hoveredIdx !== null && (
-              <line
-                x1={getX(hoveredIdx)}
-                y1={padTop}
-                x2={getX(hoveredIdx)}
-                y2={padTop + plotH}
-                stroke="#94A3B8"
-                strokeWidth="1"
-                strokeDasharray="3 3"
-              />
-            )}
-
-            {/* Data points & hit columns */}
-            {series.map((pt, i) => {
+            {months.map((label, i) => {
               const cx = getX(i);
-              const cyCurrent = getY(pt.currentSpend);
-              const cyOpt = getY(pt.optimizedSpend);
-              const isHovered = hoveredIdx === i;
-
               return (
-                <g key={pt.label}>
-                  <text
-                    x={cx}
-                    y={height - 8}
-                    textAnchor="middle"
-                    className={`text-[11px] ${
-                      isHovered
-                        ? "fill-slate-900 font-semibold"
-                        : "fill-slate-400"
-                    }`}
-                  >
-                    {pt.label}
-                  </text>
-
+                <g key={label}>
                   <circle
                     cx={cx}
-                    cy={cyCurrent}
-                    r={isHovered ? 5 : 3.5}
+                    cy={getCumY(currentCost * (i + 1))}
+                    r={3.5}
                     className="fill-indigo-600 stroke-white"
                     strokeWidth="2"
                   />
                   <circle
                     cx={cx}
-                    cy={cyOpt}
-                    r={isHovered ? 5 : 3.5}
+                    cy={getCumY(optimizedCost * (i + 1))}
+                    r={3.5}
                     className="fill-emerald-500 stroke-white"
                     strokeWidth="2"
                   />
-
-                  {/* Invisible hover target */}
-                  <rect
-                    x={cx - plotW / (series.length * 2)}
-                    y={padTop}
-                    width={plotW / series.length}
-                    height={plotH + 20}
-                    fill="transparent"
-                    className="cursor-pointer"
-                    onMouseEnter={() => setHoveredIdx(i)}
-                    onMouseLeave={() => setHoveredIdx(null)}
-                  />
+                  <text
+                    x={cx}
+                    y={height - 6}
+                    textAnchor="middle"
+                    className="fill-slate-400 text-[11px]"
+                  >
+                    {label}
+                  </text>
                 </g>
               );
             })}
+            {/* Keep unused helpers referenced cleanly */}
+            <title>{`${currentLine} ${optimizedLine}`}</title>
           </svg>
         </div>
       </div>
 
-      {/* Right: Model Spend & Savings Breakdown */}
+      {/* Right: Cost Breakdown by Model */}
       <div className="xl:col-span-5 rounded-2xl border border-slate-200/80 bg-white p-6 shadow-xs flex flex-col justify-between">
         <div>
           <div className="flex items-center justify-between">
@@ -278,72 +332,76 @@ export function AnalyticsPreview() {
                 Cost by Model
               </h2>
               <p className="mt-0.5 text-xs text-slate-500">
-                Monthly allocation & savings headroom
+                Calculated spend allocation across your workloads
               </p>
             </div>
             <span className="rounded-lg bg-slate-100 px-2.5 py-1 font-mono text-xs font-semibold text-slate-700 tabular-nums">
-              $4,820 / mo
+              {formatUsd(currentCost)} / mo
             </span>
           </div>
 
           <div className="mt-5 space-y-4">
-            {MODEL_BREAKDOWN.map((item) => (
-              <div key={item.model} className="space-y-1.5">
-                <div className="flex items-center justify-between text-xs">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span className="font-mono font-semibold text-slate-800 truncate">
-                      {item.model}
-                    </span>
-                    <span className="hidden sm:inline rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-500">
-                      {item.provider}
+            {modelRows.map((row, idx) => {
+              const sharePct =
+                currentCost > 0
+                  ? Math.round((row.currentCost / currentCost) * 100)
+                  : 0;
+              const colorClass =
+                MODEL_COLORS[idx % MODEL_COLORS.length] ?? "bg-indigo-600";
+
+              return (
+                <div key={row.key} className="space-y-1.5">
+                  <div className="flex items-center justify-between text-xs">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="font-mono font-semibold text-slate-800 truncate">
+                        {row.model}
+                      </span>
+                      <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-500">
+                        {row.provider}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2.5 shrink-0 tabular-nums">
+                      <span className="text-slate-400">
+                        {(row.requests / 1000).toLocaleString()}K req
+                      </span>
+                      <span className="font-semibold text-slate-900">
+                        {formatUsd(row.currentCost)}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100">
+                    <div
+                      className={`h-full rounded-full ${colorClass}`}
+                      style={{ width: `${Math.max(sharePct, 3)}%` }}
+                    />
+                  </div>
+
+                  <div className="flex items-center justify-between text-[11px] text-slate-400 tabular-nums">
+                    <span>{sharePct}% of spend</span>
+                    <span className="font-medium text-emerald-600">
+                      -{formatUsd(row.savings)}/mo savings
+                      {row.topAlternative ? ` · Alt: ${row.topAlternative}` : ""}
                     </span>
                   </div>
-                  <div className="flex items-center gap-2.5 shrink-0 tabular-nums">
-                    <span className="text-slate-400">{item.requestsLabel}</span>
-                    <span className="font-semibold text-slate-900">
-                      ${item.monthlySpend.toLocaleString()}
-                    </span>
-                  </div>
                 </div>
-
-                <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100">
-                  <div
-                    className={`h-full rounded-full ${item.colorClass}`}
-                    style={{ width: `${item.sharePercent}%` }}
-                  />
-                </div>
-
-                <div className="flex items-center justify-between text-[11px] text-slate-400 tabular-nums">
-                  <span>{item.sharePercent}% of total spend</span>
-                  <span className="font-medium text-emerald-600">
-                    Save ~${item.savingsOpportunity}/mo
-                  </span>
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
 
-        {/* Analytics insight footer */}
         <div className="mt-6 rounded-xl border border-slate-200/80 bg-slate-50/90 p-3.5">
           <div className="flex items-center justify-between text-xs">
             <span className="font-semibold text-slate-700">
-              Top Optimization Lever
+              Projected Annual Savings
             </span>
-            <span className="font-mono text-emerald-600 font-semibold">
-              -40.2% avg
+            <span className="font-mono text-emerald-600 font-semibold tabular-nums">
+              {formatUsd(totals.annualSavings)} / yr
             </span>
           </div>
           <p className="mt-1 text-xs leading-relaxed text-slate-500">
-            75% of your bill is concentrated on{" "}
-            <code className="rounded bg-white px-1 py-0.5 text-[11px] text-slate-700 ring-1 ring-slate-200">
-              claude-3.7-sonnet
-            </code>{" "}
-            and{" "}
-            <code className="rounded bg-white px-1 py-0.5 text-[11px] text-slate-700 ring-1 ring-slate-200">
-              gpt-4o
-            </code>
-            . Tiered fallback routing unlocks immediate savings.
+            Calculated directly by the backend cost engine using live provider
+            token, caching, and batch pricing.
           </p>
         </div>
       </div>

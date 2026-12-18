@@ -4,8 +4,13 @@ import dotenv from "dotenv";
 import cookieParser from "cookie-parser";
 import reportRoutes from "../routes/reportRoutes.js";
 import leadRoutes from "../routes/leadRoutes.js";
-import { apiLimiter, leadLimiter } from "../middlewares/rateLimiter.js";
+import {
+  apiLimiter,
+  dashboardLimiter,
+  leadLimiter,
+} from "../middlewares/rateLimiter.js";
 import intakeRoutes from "../routes/intakeRoutes.js";
+import analysisRoutes from "../routes/analysisRoutes.js";
 
 dotenv.config();
 
@@ -19,11 +24,10 @@ const PORT = process.env.PORT;
 
 //Routes
 
-app.use("/api/reports", reportRoutes);
-app.use("/api/leads", leadRoutes);
-app.use("/api/reports", apiLimiter, reportRoutes);
+app.use("/api/reports", dashboardLimiter, reportRoutes);
 app.use("/api/leads", leadLimiter, leadRoutes);
 app.use("/api/intake", apiLimiter, intakeRoutes);
+app.use("/api", dashboardLimiter, analysisRoutes);
 
 app.listen(PORT, () => {
   console.log(`Server is running on port ${PORT}`);
