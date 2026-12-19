@@ -107,7 +107,7 @@ export function WorkloadSection({
         <div className="relative px-6 py-12 sm:py-14 bg-dot-grid">
           <div className="mx-auto max-w-lg text-center">
             <div className="mx-auto mb-5 flex items-center justify-center">
-              <div className="relative flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-600 to-sky-500 text-white shadow-lg shadow-indigo-500/25">
+              <div className="relative flex h-16 w-16 items-center justify-center rounded-2xl bg-linear-to-br from-indigo-600 to-sky-500 text-white shadow-lg shadow-indigo-500/25">
                 <WorkloadsIcon className="h-7 w-7" />
                 <span className="absolute -right-2 -top-2 flex h-7 w-7 items-center justify-center rounded-xl bg-white text-emerald-600 shadow-md ring-1 ring-slate-200/80">
                   <ZapIcon className="h-3.5 w-3.5" />
@@ -143,7 +143,7 @@ export function WorkloadSection({
               <button
                 type="button"
                 onClick={onOpenAddModal}
-                className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 to-indigo-500 px-5 py-2.5 text-sm font-semibold text-white shadow-sm shadow-indigo-500/25 transition-all hover:from-indigo-700 hover:to-indigo-600 hover:shadow-md focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2"
+                className="inline-flex items-center justify-center gap-2 rounded-xl bg-linear-to-r from-indigo-600 to-indigo-500 px-5 py-2.5 text-sm font-semibold text-white shadow-sm shadow-indigo-500/25 transition-all hover:from-indigo-700 hover:to-indigo-600 hover:shadow-md focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2"
               >
                 <PlusIcon className="h-4 w-4" />
                 Add Your First Workload
@@ -211,10 +211,40 @@ export function WorkloadSection({
                             → {topRec.provider} / {topRec.model}
                           </span>
                           <span className="ml-1.5 text-[11px] text-slate-500 tabular-nums">
-                            (save {formatUsd(topRec.monthlySavings)}/mo via model
-                            switch
+                            (save {formatUsd(topRec.monthlySavings)}/mo via
+                            model switch
                             {altCount > 1 ? `, +${altCount - 1} more` : ""})
                           </span>
+
+                          {topRec.hasBenchmarkEvidence &&
+                          topRec.taskEvidence?.length > 0 ? (
+                            <div className="mt-2 space-y-1">
+                              {topRec.taskEvidence.map((evidence, index) => (
+                                <div
+                                  key={`${evidence.benchmark}-${index}`}
+                                  className="text-[10px] text-slate-500"
+                                >
+                                  <span className="font-semibold text-indigo-600">
+                                    Benchmark:
+                                  </span>{" "}
+                                  {evidence.benchmark} — {evidence.score} (
+                                  {evidence.metric})
+                                  <a
+                                    href={evidence.sourceUrl}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="text-indigo-600 hover:underline"
+                                  >
+                                    Source
+                                  </a>
+                                </div>
+                              ))}
+                            </div>
+                          ) : (
+                            <div className="mt-1 text-[10px] text-slate-400">
+                              No verified benchmark evidence available
+                            </div>
+                          )}
                         </div>
                       ) : (
                         <div className="mt-1.5 text-[11px] text-slate-400">

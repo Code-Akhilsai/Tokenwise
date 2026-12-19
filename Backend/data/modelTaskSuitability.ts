@@ -19,4 +19,7 @@ export interface ModelTaskSuitability {
   model: string;
   taskScores: Partial<Record<WorkloadTask, BenchmarkEvidence[]>>;
 }
+
+const verifiedAt = "2026-12-19";
+
 export const modelTaskSuitability: ModelTaskSuitability[] = [];

@@ -44,6 +44,7 @@ export const getModelRecommendations = (workload: Workload) => {
         estimatedMonthlyCost,
         monthlySavings: Number((currentCost - estimatedMonthlyCost).toFixed(6)),
         taskEvidence,
+        hasBenchmarkEvidence: taskEvidence.length > 0,
       };
     })
     .filter((item) => item.estimatedMonthlyCost < currentCost)

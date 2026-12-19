@@ -91,7 +91,14 @@ export interface ModelRecommendation {
   currentMonthlyCost: number;
   estimatedMonthlyCost: number;
   monthlySavings: number;
-  taskEvidence: BenchmarkEvidence[];
+  hasBenchmarkEvidence?: boolean;
+  taskEvidence?: {
+    benchmark: string;
+    score: number;
+    metric: string;
+    sourceUrl: string;
+    verifiedAt: string;
+  }[];
 }
 
 export interface AnalyzedWorkloadEntry {
