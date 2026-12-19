@@ -41,4 +41,7 @@ jobs:
 
       - name: Run backend tests
         working-directory: Backend
+        env:
+          SUPABASE_URL: https://example.supabase.co
+          SUPABASE_SECRET_KEY: ci-placeholder-key
         run: npx vitest run
