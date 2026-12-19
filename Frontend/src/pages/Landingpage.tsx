@@ -9,7 +9,7 @@ const MODELS = [
   { name: "Llama 3.1 8B", provider: "Groq", inP: 0.05, outP: 0.08 },
 ];
 
-const money = (n) =>
+const money = (n: number) =>
   "$" +
   n.toLocaleString("en-US", {
     minimumFractionDigits: 2,
@@ -48,7 +48,7 @@ const field =
 const smallCap =
   "block font-mono text-[11px] font-medium uppercase tracking-[.06em] text-slate-500";
 
-const Mark = ({ small }) => (
+const Mark = ({ small }: { small?: boolean }) => (
   <span
     className={
       "grid place-items-center bg-indigo-600 " +
@@ -84,7 +84,7 @@ function Calculator() {
       ((req * (Math.max(1, tin) * m.inP + Math.max(1, tout) * m.outP)) / 1e6) *
       factor,
   })).sort((a, b) => a.cost - b.cost);
-  const current = rows.find((r) => r.i === model);
+  const current = rows.find((r) => r.i === model) ?? rows[0];
   const best = rows[0];
   const max = rows[rows.length - 1].cost || 1;
 

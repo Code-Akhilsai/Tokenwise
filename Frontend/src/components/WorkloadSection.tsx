@@ -179,6 +179,7 @@ export function WorkloadSection({
               {workloads.map((item) => {
                 const opt = item.optimization;
                 const topRec = item.recommendations?.[0];
+                const taskEvidence = topRec.taskEvidence ?? [];
                 const altCount = item.recommendations?.length ?? 0;
 
                 return (
@@ -216,10 +217,9 @@ export function WorkloadSection({
                             {altCount > 1 ? `, +${altCount - 1} more` : ""})
                           </span>
 
-                          {topRec.hasBenchmarkEvidence &&
-                          topRec.taskEvidence?.length > 0 ? (
+                          {taskEvidence.length > 0 ? (
                             <div className="mt-2 space-y-1">
-                              {topRec.taskEvidence.map((evidence, index) => (
+                              {taskEvidence.map((evidence, index) => (
                                 <div
                                   key={`${evidence.benchmark}-${index}`}
                                   className="text-[10px] text-slate-500"
@@ -228,7 +228,7 @@ export function WorkloadSection({
                                     Benchmark:
                                   </span>{" "}
                                   {evidence.benchmark} — {evidence.score} (
-                                  {evidence.metric})
+                                  {evidence.metric}){" "}
                                   <a
                                     href={evidence.sourceUrl}
                                     target="_blank"
