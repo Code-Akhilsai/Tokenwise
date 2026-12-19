@@ -179,7 +179,7 @@ export function WorkloadSection({
               {workloads.map((item) => {
                 const opt = item.optimization;
                 const topRec = item.recommendations?.[0];
-                const taskEvidence = topRec.taskEvidence ?? [];
+                const taskEvidence = topRec?.taskEvidence ?? [];
                 const altCount = item.recommendations?.length ?? 0;
 
                 return (
