@@ -47,3 +47,15 @@
 **Stuck on:** Keeping pricing and recommendation claims transparent when verified benchmark evidence is unavailable.
 
 **Tomorrow:** Finish the remaining documentation, review the assignment requirements, and prepare the application for deployment.
+
+## Day 5 — 2026-12-20
+
+**Hours worked:** 3–5 hours
+
+**Shipped today:** Deployed the application, verified the GitHub Actions CI pipeline, completed the remaining project documentation including the retrospective, and reviewed the final application workflow.
+
+**Learned:** Deployment is not the end of development. A project also needs reliable builds, clear documentation, and a final review of its actual behavior.
+
+**Stuck on:** Balancing the remaining documentation and submission requirements with the final application review.
+
+**Tomorrow:** No further development planned. Assignment submitted.
