@@ -25,7 +25,7 @@ const PORT = process.env.PORT;
 //Routes
 
 app.post("/health", (req, res) => {
-  return res.status(200).send("Ok");
+  return res.status(200).json({ message: "Ok" });
 });
 
 app.use("/api/reports", dashboardLimiter, reportRoutes);
