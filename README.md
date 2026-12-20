@@ -315,6 +315,25 @@ Shareable report URLs allow users to access and distribute optimization results 
 - ESLint is used for code-quality checks.
 - GitHub Actions runs automated build and test checks.
 
+## Lighthouse Audit
+
+Lighthouse audits were performed on December 20, 2026, using Chrome Lighthouse 13.6.0.
+
+**Test environment:** Mobile emulation (Moto G Power), Slow 4G throttling, initial page load.
+
+| Page         | Performance | Accessibility | Best Practices | SEO |
+| ------------ | ----------: | ------------: | -------------: | --: |
+| Landing Page |          98 |            96 |            100 |  82 |
+| Dashboard    |          99 |            95 |             96 |  82 |
+
+All three required Lighthouse targets were achieved:
+
+- Performance: 85+
+- Accessibility: 90+
+- Best Practices: 90+
+
+SEO improvements, including a missing meta description and invalid `robots.txt`, remain identified for future refinement.
+
 ## Documentation
 
 - `BUILD_LOG.md` — Daily development progress and build notes.
