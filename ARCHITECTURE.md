@@ -8,15 +8,15 @@ The application uses a React frontend, an Express backend, and Supabase for pers
 
 ## 2. Technology Stack
 
-| Layer | Technology |
-|---|---|
-| Frontend | React 19, TypeScript, Vite |
-| Styling | Tailwind CSS |
-| Backend | Node.js, Express 5, TypeScript |
-| Database | Supabase (PostgreSQL) |
-| AI workload extraction | Google Gemini |
-| Email delivery | Resend |
-| Testing | Vitest |
+| Layer                  | Technology                     |
+| ---------------------- | ------------------------------ |
+| Frontend               | React 19, TypeScript, Vite     |
+| Styling                | Tailwind CSS                   |
+| Backend                | Node.js, Express 5, TypeScript |
+| Database               | Supabase (PostgreSQL)          |
+| AI workload extraction | Google Gemini                  |
+| Email delivery         | Resend                         |
+| Testing                | Vitest                         |
 
 ## 3. High-Level Architecture
 
@@ -132,6 +132,13 @@ Frontend/
 - Supabase provides persistent PostgreSQL storage without requiring a separate database server.
 - Public report links allow sharing without requiring users to create accounts.
 
-## 10. Current Deployment Status
+## 10. Deployment Status
 
-The application is currently being developed and tested locally. Production deployment and production environment configuration remain pending.
+TokenWise is deployed and accessible through its production frontend.
+
+- **Frontend:** https://tokenwise123.netlify.app/
+- **Backend:** Deployed separately and accessed through the frontend API configuration.
+- **Database:** Supabase PostgreSQL.
+- **CI:** GitHub Actions runs frontend build, backend TypeScript checks, and automated tests.
+
+The production application has been deployed and its core workflows have been manually verified.
