@@ -13,6 +13,7 @@ import { SAMPLE_WORKLOAD_INPUTS } from "../data/mockDashboardData";
 import {
   analyzeWorkloads,
   ApiError,
+  deleteOptimizationReport,
   fetchReportByShareId,
   fetchSupportedModels,
   saveOptimizationReport,
@@ -563,12 +564,25 @@ const Dashboard = () => {
     );
   };
 
-  const handleClearWorkloads = () => {
-    if (!isSamplePreview) {
-      activeShareIdRef.current = null;
-      clearStoredSession();
-      setSavedReport(null);
+  const handleClearWorkloads = async () => {
+    const currentShareId = activeShareIdRef.current;
+
+    if (!isSamplePreview && currentShareId) {
+      try {
+        await deleteOptimizationReport(currentShareId);
+      } catch (error) {
+        setSaveReportError(
+          error instanceof ApiError
+            ? error.message
+            : "Failed to delete report from database.",
+        );
+        return;
+      }
     }
+
+    activeShareIdRef.current = null;
+    clearStoredSession();
+    setSavedReport(null);
     setWorkloads([]);
     setTotals(null);
     setIsSamplePreview(false);

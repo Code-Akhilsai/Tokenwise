@@ -123,6 +123,10 @@ export function validateReportPayload(body: unknown):
   };
 }
 
+export function validateShareId(shareId: unknown): shareId is string {
+  return typeof shareId === "string" && shareId.trim().length > 0;
+}
+
 // POST route
 router.post("/", async (req, res) => {
   try {
@@ -205,6 +209,38 @@ router.get("/:shareId", async (req, res) => {
     }
 
     return res.status(200).json({ report: data });
+  } catch {
+    return res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+// DELETE route - delete only the current session's report, scoped to its share_id
+router.delete("/:shareId", async (req, res) => {
+  try {
+    const { shareId } = req.params;
+    if (!validateShareId(shareId)) {
+      return res.status(400).json({ error: "Valid share ID is required" });
+    }
+
+    const { data, error } = await supabase
+      .from("reports")
+      .delete()
+      .eq("share_id", shareId)
+      .select()
+      .single();
+
+    if (error) {
+      return res.status(500).json({ error: error.message });
+    }
+
+    if (!data) {
+      return res.status(404).json({ error: "Report not found" });
+    }
+
+    return res.status(200).json({
+      message: "Report deleted successfully",
+      report: data,
+    });
   } catch {
     return res.status(500).json({ error: "Internal server error" });
   }

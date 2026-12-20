@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { validateReportPayload } from "./reportRoutes.js";
+import { validateReportPayload, validateShareId } from "./reportRoutes.js";
 
 describe("Report Routes Validation", () => {
   it("accepts a valid report payload", () => {
@@ -121,5 +121,24 @@ describe("Report Routes Validation", () => {
         annual_savings: 0,
       }).ok,
     ).toBe(false);
+  });
+});
+
+describe("Share ID validation", () => {
+  it("accepts a valid share ID", () => {
+    expect(validateShareId("rpt_abc123xyz")).toBe(true);
+    expect(validateShareId("  spaced  ")).toBe(true);
+  });
+
+  it("rejects empty or whitespace-only share IDs", () => {
+    expect(validateShareId("")).toBe(false);
+    expect(validateShareId("   ")).toBe(false);
+  });
+
+  it("rejects non-string share IDs", () => {
+    expect(validateShareId(null)).toBe(false);
+    expect(validateShareId(undefined)).toBe(false);
+    expect(validateShareId(123)).toBe(false);
+    expect(validateShareId({})).toBe(false);
   });
 });

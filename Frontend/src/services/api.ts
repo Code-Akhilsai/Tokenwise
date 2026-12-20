@@ -118,6 +118,15 @@ export async function fetchReportByShareId(
   );
 }
 
+export async function deleteOptimizationReport(
+  shareId: string,
+): Promise<{ message: string; report: SavedReport }> {
+  return requestJson<{ message: string; report: SavedReport }>(
+    `/api/reports/${encodeURIComponent(shareId)}`,
+    { method: "DELETE" },
+  );
+}
+
 export async function submitLeadAndSendReport(
   payload: LeadCapturePayload,
 ): Promise<{ message: string }> {
